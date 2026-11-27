@@ -82,8 +82,39 @@ public final class EnteteOfficiel {
     float centre = Math.min(Pdf.LARGEUR - 2 * (marge + col) - 6, pdf.largeurPage() - 2 * (marge + col) - 6);
     pdf.ligne(e.getCode(), cx - centre / 2, y + 54, centre, Style.de(5.5f).couleur(Couleurs.GRIS).centre());
     pdf.ligneAjustee(titreFr(e), cx - centre / 2, y + 62, centre, Style.de(8).gras().couleur(Couleurs.ACCENT).centre());
-    pdf.ligneAjustee(titreEn(e), cx - centre / 2, y + 71.5f, centre, Style.de(6).gras().centre());
-    return Math.max(yy, y + 80) + 2;
+    // Le nom anglais (« GOVERNMENT TECHNICAL COLLEGE ») est plus long que la colonne du centre : s'il ne tient pas en
+    // entier à 5,5 points, il passe sur deux lignes au lieu d'être coupé par « … ».
+    String en = titreEn(e);
+    float fin = y + 80;
+    if (Pdf.largeur(en, Police.GRASSE, 5.5f) <= centre) {
+      pdf.ligneAjustee(en, cx - centre / 2, y + 71.5f, centre, Style.de(6).gras().centre());
+    } else {
+      String[] deux = deuxLignes(en);
+      pdf.ligneAjustee(deux[0], cx - centre / 2, y + 71, centre, Style.de(6).gras().centre());
+      pdf.ligneAjustee(deux[1], cx - centre / 2, y + 78, centre, Style.de(6).gras().centre());
+      fin = y + 85;
+    }
+    return Math.max(yy, fin) + 2;
+  }
+
+  /** Coupe un texte en deux lignes de longueurs proches, entre deux mots. */
+  static String[] deuxLignes(String texte) {
+    String[] mots = texte.strip().split("\\s+");
+    if (mots.length < 2) return new String[] {texte, ""};
+    int meilleur = 1;
+    int ecart = Integer.MAX_VALUE;
+    for (int k = 1; k < mots.length; k++) {
+      int gauche = String.join(" ", java.util.Arrays.copyOfRange(mots, 0, k)).length();
+      int droite = String.join(" ", java.util.Arrays.copyOfRange(mots, k, mots.length)).length();
+      // « GOVERNMENT » / « TECHNICAL COLLEGE » ; à égalité, la première ligne garde le mot de plus.
+      if (Math.abs(gauche - droite) < ecart || (Math.abs(gauche - droite) == ecart && gauche > droite)) {
+        ecart = Math.abs(gauche - droite);
+        meilleur = k;
+      }
+    }
+    return new String[] {
+      String.join(" ", java.util.Arrays.copyOfRange(mots, 0, meilleur)), String.join(" ", java.util.Arrays.copyOfRange(mots, meilleur, mots.length))
+    };
   }
 
   private static boolean rempli(String s) {
